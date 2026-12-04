@@ -1,0 +1,606 @@
+local Players = game:GetService("Players")
+local TextChatService = game:GetService("TextChatService")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local CoreGui = game:GetService("CoreGui")
+local Workspace = game:GetService("Workspace")
+local UserInputService = game:GetService("UserInputService")
+local TweenService = game:GetService("TweenService")
+
+local VirtualInputManager = nil
+pcall(function() VirtualInputManager = game:GetService("VirtualInputManager") end)
+
+local player = Players.LocalPlayer
+local playerGui = player:WaitForChild("PlayerGui")
+local remotes = ReplicatedStorage:WaitForChild("Shared"):WaitForChild("remotes")
+local updateStateRemote = remotes:WaitForChild("UpdateState")
+local submitWordRemote = remotes:FindFirstChild("SubmitWord")
+local typedLetterRemote = remotes:FindFirstChild("TypedLetter")
+
+local Words = {
+	ا = {"اسد","ارنب","ارض","امان","امل","انسان","ابداع","اشارة","اخلاص","اتقان","افق","اثر","ادب","اصل","امر","انوار","اغنية","اصدقاء","اشجار","انهار","امير","استاذ","اسلوب","امانة","اخلاق","اخبار","احلام","ارقام","الوان","اوقات","انجاز","ارادة","الهام","احساس","اشراق","افكار","ادوات","اوراق","ايام","ابطال","ابواب","اقلام","ازهار","العاب","اطفال","اسرع","اجمل","امس","اسرار","امطار","اعمال","اعلام","اجهزة","اكتشاف","امواج","اتحاد","اقتصاد","ابتسامة","امنيات","ارواح","اسماء","اسواق","اثار","احذية","احمر","اخضر","ازرق","اصفر","ابيض","اسود"},
+	ب = {"باب","بحر","بيت","بطل","بستان","بريق","بلد","برق","بومة","بدر","بذرة","برج","بساط","بصمة","بلاغ","بناء","بهجة","بيان","بئر","بحيرة","بركان","بصيرة","براءة","بشاشة","برهان","بدايات","بساتين","بطولة","بديع","بلورة","بوابة","بصيص","بشرى","بطاقة","بذور","برميل","بطيخ","بندقية","بندول","بخار","بلاط","بضاعة","بسكويت","بصمات","بلاغة","بقرة","بلبل","بنية","بيوت","برعم","بصل","بطاطس","بنك","بريد","بند","بصري","بسيط","بليغ","بهاء"},
+	ت = {"تحية","تحليق","تحسين","تحقيق","تحرك","تحمل","تحول","تحرير","تفاح","تمر","تاج","تاريخ","تلميذ","تطوير","تعاون","تحدي","تذكرة","ترتيب","تراث","توازن","تواصل","تأمل","تقدم","تنظيم","تخطيط","تجربة","توفيق","تلاوة","تألق","ترحيب","تقدير","تفسير","تشكيل","تجميل","تلاحم","تفاؤل","تعبير","توجيه","تعديل","تسامح","تغريد","تأثير","تذوق","ترابط","تلاقي","تمساح","تلفاز","تلال","تنسيق","تبرع","تضامن","تسلية","تذكار","تصفح","تفكير","تقديس","تجدد","تلة","تمثال","تاجر"},
+	ث = {"ثعلب","ثلج","ثمرة","ثروة","ثقة","ثقافة","ثبات","ثلاثة","ثوب","ثناء","ثقوب","ثوري","ثابت","ثراء","ثمرات","ثقيل","ثمين","ثغرة","ثلاثية","ثوار","ثقاب","ثبوت","ثقافي","ثلاثون","ثوان","ثريا","ثنايا","ثقل","ثروات"},
+	ج = {"جبل","جمال","جسر","جنة","جواد","جوهرة","جهاز","جريدة","جزيرة","جدار","جنوب","جولة","جناح","جذور","جائزة","جليد","جمهور","جندي","جواهر","جغرافيا","جبال","جسور","جنان","جماعة","جلد","جراحة","جرس","جلاء","جديد","جذابة","جدارة","جميل","جريء","جمل","جزر","جوائز","جنود","جرار","جرارات","جدارية","جلوة","جوار","جداول","جدول","جنائن","جسم","جذب","جبهة","جيش","جبن"},
+	ح = {"حكم","حكمة","حكاية","حكيم","حكومة","حكايات","حتى","حتما","حتمي","حتوف","حصان","حديقة","حلم","حياة","حرية","حجر","حبر","حرف","حوت","حقل","حقيقة","حماس","حنين","حظ","حساب","حوار","حماية","حدود","حدائق","حقول","حروف","حميم","حضور","حركة","حذر","حرارة","حبل","حوض","حفاوة","حمامة","حقيبة","حليب","حكماء","حزم","حزام","حسناء","حرب","حصد","حصاد","حافة"},
+	خ = {"خبز","خيل","خريطة","خزانة","خشب","خضار","خطوة","خلود","خيمة","خفاش","خليج","خبر","خالد","خاطر","خضرة","خطاب","خاتم","خيط","خريف","خيار","خرائط","خطوات","خيول","خيام","خلاصة","خفايا","خضراء","خفيف","خادم","خزان","خلوة","خشوع","خسارة","خزنة","خفافيش","خلجان","خضروات","خديعة","خلو","خطيب"},
+	د = {"دفتر","دواء","دليل","دائرة","دولفين","درع","دراسة","دقة","دخان","دنيا","دعوة","درب","درجة","دفاع","دعم","دروس","دوران","ديكور","دفاتر","دروب","دوائر","دروع","دعوات","دولة","دهاء","دفء","دراجة","دجاجة","دب","دقيق","دلو","دماغ","دورة","دوريات"},
+	ذ = {"ذاكر","ذاكرة","ذات","ذاتي","ذائقة","ذاع","ذهب","ذرة","ذكريات","ذكاء","ذئب","ذراع","ذوق","ذكرى","ذروة","ذهاب","ذخيرة","ذكي","ذهبي","ذرات","ذئاب","اذرع","ذوقي","ذمة"},
+	ر = {"رجل","ربيع","رمل","رسالة","رعد","رمان","رحلة","رواية","رؤية","رياح","روح","رمز","رسم","رصاص","رفيق","رتبة","رعاية","رقص","رغبة","روائع","رسائل","رحلات","روايات","رمال","رموز","رسوم","رفقاء","رؤى","رقة","رفعة","ربيعي","رصيف","رماح","ركن","ركاب","رنين","رهان","روضة","رياضة"},
+	ز = {"زهرة","زيتون","زمن","زجاج","زرافة","زيارة","زمرد","زورق","زينب","زواج","زراعة","زوايا","زلازل","زهر","زائر","زهور","زوارق","زيارات","ازهار","زجاجي","زينة","زئير","زبيب","زيت","زرع","زحام","زملاء","زميل","زمني"},
+	س = {"سماء","سحاب","سفينة","سيف","ساعة","سلام","سرعة","سوق","سعادة","سهم","سحر","سفر","سؤال","سجل","سند","ساحة","سلوك","سلالة","سلة","سكون","سفن","ساعات","سهام","اسئلة","ساحات","سحابات","سماوات","سريع","سعيد","سالم","سنجاب","سمك","سباق","سباحة","سلم","سلالم","سقف","ستار","ستارة","سجادة"},
+	ش = {"شطيرة","شطر","شطط","شطحة","شطآن","شطارة","شمس","شجرة","شاطئ","شعر","شجاعة","شلال","شعاع","شباك","شهب","شهر","شعور","شعب","شرق","شمال","شرارة","شخص","شهادة","شريط","شوق","شراع","اشجار","شواطئ","شلالات","اشعة","شهور","شعوب","اشعار","شجاع","شمسي","شرف","شغف","شروق","شمع","شمعة","شوارع","شارع","شراب","شاي","شقيق"},
+	ص = {"صقر","صباح","صندوق","صوت","صداقة","صحراء","صورة","صبر","صخرة","صفاء","صدق","صفحة","صناعة","صحة","صعود","صلاة","صاروخ","صديق","صيف","صرح","صقور","صناديق","اصوات","صحاري","صور","صخور","صفحات","صواريخ","اصدقاء","صافي","صادق","صوف","صباحي","صياد","صيد","صوتيات","صمود","صناعي"},
+	ض = {"ضوء","ضباب","ضمير","ضفدع","ضيف","ضرورة","ضجيج","ضمان","ضحكة","ضفة","ضريح","ضلع","اضواء","ضيوف","ضفادع","ضفاف","اضلاع","ضحكات","ضروري","ضخم","ضوضاء","ضغط","ضعف","ضمادات","ضحية","ضبابي","ضمائر","ضمانات","ضخامة"},
+	ط = {"طد","طريق","طائر","طفل","طعام","طبل","طويل","طائرة","طاقة","طموح","طاولة","طب","طبيعة","طالب","طرح","طلاء","طرف","طيف","طابع","طوارئ","طرق","طيور","اطفال","طائرات","طاقات","طموحات","طاولات","طلاب","طبيعي","طيب","طريف","طباخ","طبول","طواحين","طاحونة","طرافة","طرقات","طيار","طيران"},
+	ظ = {"ظبي","ظرف","ظلام","ظهر","ظل","ظاهرة","ظروف","ظفر","ظباء","ظلال","ظواهر","مظلم","ظاهر","ظريف","ظلم","ظهيرة","ظفائر"},
+	ع = {"علم","عالم","عين","عسل","عاصفة","عدالة","عرب","عطر","عقل","عصفور","عهد","عمر","عائلة","عزيمة","عطاء","عنوان","عقد","عشبة","عالمي","عبارة","علوم","عوالم","عيون","عواصف","عقول","عصافير","عائلات","عناوين","اعشاب","عادل","عظيم","عريق","عنب","عشب","عقدة","عطور","عروض","عرض","عزف","عصا"},
+	غ = {"غابة","غيمة","غروب","غزال","غذاء","غدير","غنى","غرفة","غرض","غريب","غسق","غصن","غلاف","غموض","غابات","غيوم","غزلان","غرف","اغصان","غامض","غالي","غني","غد","غداء","غواصة","غبار","غناء"},
+	ف = {"فجر","فرح","فكر","فكرة","فيل","فصل","فضاء","فريق","فن","فانوس","فلاح","فرحة","فوز","فهم","فوائد","فلك","فصول","فخامة","فرصة","افكار","افيال","فرق","فنون","فوانيس","فرص","فائق","فريد","فصيح","فراشة","فواكه","فاكهة","فضة","فضيلة","فخر","فلاحون"},
+	ق = {"قمر","قلم","قلب","قلعة","قصة","قطار","قوة","قانون","قارب","قدم","قمة","قاعدة","قرار","قياس","قراءة","قصر","قارة","قوس","اقمار","اقلام","قلوب","قلاع","قصص","قطارات","قوارب","اقدام","قمم","قواعد","قرارات","قصور","قارات","اقواس","قوي","قطة","قطط","قفص","قفل","قماش","قمح","قناديل"},
+	ك = {"كظم","كظيم","كظوم","كظما","كتاب","كلب","كرة","كوكب","كنز","كرم","كلمة","كهف","كرسي","كأس","كلام","كبير","كسب","كشف","كفاءة","كواكب","كرمة","كرامة","كتب","كرات","كنوز","كلمات","كهوف","كراسي","كؤوس","كريم","كامل","كعكة"},
+	ل = {"ليل","ليمون","لغة","لون","لحن","لؤلؤ","لعبة","لقاء","لمسة","لوحة","لطف","لهيب","لغز","لواء","لمعان","ليالي","لغات","الوان","الحان","العاب","لقاءات","لمسات","لوحات","الغاز","لطيف","لامع","لؤلؤة","لوز","لبن","لحم","لجنة","لقب","لمحة","لطفاء","ليلة"},
+	م = {"ماء","مطر","مدينة","مدرسة","مفتاح","ملك","موج","مجد","مصباح","مغامرة","مكان","مستقبل","معنى","مبدأ","مكتبة","ملعب","مثال","موسيقى","مرآة","محيط","مياه","امطار","مدن","مدارس","مفاتيح","ملوك","امواج","مصابيح","مغامرات","اماكن","معان","مبادئ","مكتبات","ملاعب","امثلة","محيطات","مبدع","موز","ملعقة","مكتب","مركب","مراكب","منزل","منازل","مهرجان"},
+	ن = {"نجم","نهر","نور","نسر","نحلة","نسيم","نظام","نصيحة","نشاط","نقطة","نجاح","ندى","نقاء","نغم","نفس","نموذج","نشر","نهاية","نسيج","نجمة","نجوم","انهار","انوار","نسور","نحل","نسائم","انظمة","نصائح","انشطة","نقاط","نجاحات","انغام","نفوس","نماذج","نجمي","نادر","نخلة","نخيل","نار"},
+	ه = {"هواء","هلال","هدية","هدف","همس","هندسة","هوية","هرم","هضبة","هدوء","هاتف","هجرة","هيبة","اهلة","هدايا","اهداف","همسات","اهرام","هضاب","هواتف","هادئ"},
+	و = {"وتد","وتيرة","وتين","وتدها","وتدنا","وردة","وطن","وادي","وقت","وفاء","وحدة","وسام","وعاء","وعد","وجود","وفرة","وثيقة","وسيلة","وفاق","وجهة","ورود","اوطان","اودية","اوقات","اوسمة","اوعية","وعود","وثائق","وسائل","وجهات","وفي","واضح","ورد"},
+	ي = {"يهدي","يهتم","يهرب","يهز","يهبط","يهوى","يهنئ","يهتف","يعرف","يعطي","يعمل","يعيش","يعود","يعلم","يعبر","يعجب","يعين","يعرض","يكفي","يكتب","يكبر","يكسب","يكشف","يكرم","يكمل","يكسر","يكرر","يكتشف","يد","يوم","يمين","ينبوع","يقين","ياسمين","ياقوت","يسر","يراعة","يقظة","ينابيع","ايادي","ايام","يقيني","يسير","يافع"}
+}
+
+local usedWords, rejectedWords, sentInTurn, myActiveTurnIds = {}, {}, {}, {}
+local roundUsedCount, totalWordsCount = 0, 0
+local autoEnabled, autoPickLetterEnabled, useDelayMode = true, true, true
+local charDelaySeconds, MIN_DELAY, MAX_DELAY = 0.16, 0.05, 0.80
+local typingGeneration, isSendingWord, lastLetterPickTime = 0, false, 0
+local myTableMatchId, activeTurnId, activePrefix, lastAttemptedWord, lastHandledTurnId = nil, nil, nil, nil, nil
+local isMyTurnActive, currentSuggestion = false, "-"
+local cachedGameBox: TextBox? = nil
+
+local ui = {}
+
+local function normAlif(ch: string): string
+	return (ch == "أ" or ch == "إ" or ch == "آ") and "ا" or ch
+end
+
+local function normPrefix(p: string): string
+	local out, first = "", true
+	for _, code in utf8.codes(p) do
+		local ch = utf8.char(code)
+		if first then ch = normAlif(ch); first = false end
+		out ..= ch
+	end
+	return out
+end
+
+local function cleanAr(t: string?): string?
+	if not t or t == "" then return nil end
+	local out = ""
+	for _, code in utf8.codes(t) do
+		if code >= 0x0621 and code <= 0x064A then out ..= utf8.char(code) end
+	end
+	return out ~= "" and out or nil
+end
+
+local function pureAr(t: string?): string?
+	if not t or t == "" or string.match(t, "[0-9A-Za-z]") then return nil end
+	return cleanAr(t)
+end
+
+local function firstChar(w: string): string?
+	if w == "" then return nil end
+	local b2 = utf8.offset(w, 2)
+	return normAlif(b2 and string.sub(w, 1, b2 - 1) or w)
+end
+
+local function refreshUsed()
+	if ui.used then ui.used.Text = "Round Used: " .. roundUsedCount end
+end
+
+local function markUsed(raw: string?)
+	local w = pureAr(raw)
+	if w and not usedWords[w] then
+		usedWords[w] = true
+		roundUsedCount += 1
+		refreshUsed()
+	end
+end
+
+local function resetRound()
+	table.clear(usedWords); table.clear(sentInTurn)
+	roundUsedCount, lastAttemptedWord, lastHandledTurnId = 0, nil, nil
+	refreshUsed()
+end
+
+local function startsWith(w: string, p: string): boolean
+	local np, nw = normPrefix(p), normPrefix(w)
+	local len = utf8.len(np)
+	if not len then return false end
+	local bEnd = utf8.offset(nw, len + 1)
+	return (bEnd and string.sub(nw, 1, bEnd - 1) or nw) == np
+end
+
+local function findWord(p: string): string?
+	local fc = firstChar(p)
+	local list = fc and Words[fc]
+	if not list then return nil end
+	for _, w in ipairs(list) do
+		if not usedWords[w] and not rejectedWords[w] and startsWith(w, p) then
+			return w
+		end
+	end
+	return nil
+end
+
+local function isVisible(obj: GuiObject): boolean
+	local cur: Instance? = obj
+	while cur do
+		if cur:IsA("ScreenGui") and not cur.Enabled then return false end
+		if cur:IsA("GuiObject") and not cur.Visible then return false end
+		cur = cur.Parent
+	end
+	return obj.AbsoluteSize.X > 10 and obj.AbsoluteSize.Y > 10
+end
+
+local function getBox(): TextBox?
+	if cachedGameBox and cachedGameBox.Parent and cachedGameBox.Visible and cachedGameBox.TextEditable then
+		return cachedGameBox
+	end
+	for _, g in ipairs(playerGui:GetDescendants()) do
+		if g:IsA("TextBox") and g.Visible and g.TextEditable and not g:FindFirstAncestor("FayCleanUI") then
+			cachedGameBox = g
+			return g
+		end
+	end
+	return nil
+end
+
+local function pressEnterOnce()
+	if not VirtualInputManager then return end
+	pcall(function()
+		VirtualInputManager:SendKeyEvent(true, Enum.KeyCode.Return, false, game)
+		task.wait(0.025)
+		VirtualInputManager:SendKeyEvent(false, Enum.KeyCode.Return, false, game)
+	end)
+end
+
+local function previewText(txt: string, focus: boolean)
+	if ui.preview then ui.preview.Text = txt end
+	local box = getBox()
+	if box then
+		pcall(function()
+			if focus then box:CaptureFocus() end
+			box.Text = txt
+		end)
+	end
+	if typedLetterRemote and typedLetterRemote:IsA("RemoteEvent") then
+		pcall(function() typedLetterRemote:FireServer(txt) end)
+	end
+end
+
+local function commitWord(word: string, turnId: number?)
+	local tKey = tostring(turnId or "cur")
+	sentInTurn[tKey] = sentInTurn[tKey] or {}
+	if sentInTurn[tKey][word] then return end
+	sentInTurn[tKey][word] = true
+
+	markUsed(word)
+	if ui.preview then ui.preview.Text = word end
+	if ui.sent then ui.sent.Text = word end
+
+	local box = getBox()
+	if box then
+		pcall(function()
+			box:CaptureFocus(); task.wait(0.04)
+			box.Text = word; task.wait(0.04)
+			pressEnterOnce(); task.wait(0.05)
+			box:ReleaseFocus(true)
+		end)
+	end
+
+	if submitWordRemote and submitWordRemote:IsA("RemoteEvent") then
+		pcall(function()
+			if turnId then submitWordRemote:FireServer(word, turnId) else submitWordRemote:FireServer(word) end
+		end)
+	elseif not box then
+		local chs = TextChatService:FindFirstChild("TextChannels")
+		if chs then
+			for _, c in ipairs(chs:GetChildren()) do
+				if c:IsA("TextChannel") then pcall(function() c:SendAsync(word) end) end
+			end
+		end
+	end
+end
+
+local function sendWord(word: string, turnId: number?, instant: boolean?)
+	if isSendingWord then return end
+	isSendingWord = true
+	typingGeneration += 1
+	local gen = typingGeneration
+	lastAttemptedWord = word
+
+	local function valid(): boolean
+		return gen == typingGeneration and isMyTurnActive and (not turnId or not activeTurnId or turnId == activeTurnId)
+	end
+
+	pcall(function()
+		task.wait(0.18)
+		if not valid() then return end
+		if instant or not useDelayMode then
+			previewText(word, true); task.wait(0.05)
+			if valid() then commitWord(word, turnId) end
+			return
+		end
+		local partial = ""
+		local i = 0
+		for _, code in utf8.codes(word) do
+			if not valid() then return end
+			i += 1
+			partial ..= utf8.char(code)
+			previewText(partial, i == 1)
+			task.wait(math.max(MIN_DELAY, charDelaySeconds))
+		end
+		if valid() then commitWord(word, turnId) end
+	end)
+
+	if gen == typingGeneration then isSendingWord = false end
+end
+
+local function tryPickLetter()
+	if not autoPickLetterEnabled or not autoEnabled or isMyTurnActive then return end
+	local now = os.clock()
+	if now - lastLetterPickTime < 0.75 then return end
+
+	local roots = { playerGui }
+	pcall(function() table.insert(roots, gethui and gethui() or CoreGui) end)
+
+	local btns = {}
+	for _, r in ipairs(roots) do
+		for _, d in ipairs(r:GetDescendants()) do
+			if not d:FindFirstAncestor("FayCleanUI") and d:IsA("GuiButton") and isVisible(d) then
+				local p, s = d.AbsolutePosition, d.AbsoluteSize
+				if p.Y + s.Y * 0.5 > 140 then
+					local c = cleanAr(d.Name)
+					if not c then
+						for _, ch in ipairs(d:GetDescendants()) do
+							if ch:IsA("TextLabel") or ch:IsA("TextButton") then
+								c = cleanAr(ch.Text)
+								if c then break end
+							end
+						end
+					end
+					if c and utf8.len(c) == 1 then table.insert(btns, d) end
+				end
+			end
+		end
+	end
+
+	if #btns == 0 then return end
+	lastLetterPickTime = now
+	local chosen = btns[math.random(1, #btns)]
+	task.wait(0.12)
+	if chosen and chosen.Parent and isVisible(chosen) and not isMyTurnActive then
+		local pos, sz = chosen.AbsolutePosition, chosen.AbsoluteSize
+		local cx, cy = pos.X + sz.X * 0.5, pos.Y + sz.Y * 0.5
+		if VirtualInputManager then
+			pcall(function()
+				VirtualInputManager:SendMouseButtonEvent(cx, cy, 0, true, game, 1)
+				task.wait(0.03)
+				VirtualInputManager:SendMouseButtonEvent(cx, cy, 0, false, game, 1)
+			end)
+		end
+		pcall(function() if typeof(firesignal) == "function" then firesignal(chosen.MouseButton1Click); firesignal(chosen.Activated) end end)
+	end
+end
+
+local function isLocal(ent: any): boolean
+	if typeof(ent) == "Instance" and ent:IsA("Player") then return ent == player end
+	if type(ent) == "table" then
+		return (ent.UserId and tonumber(ent.UserId) == player.UserId) or (ent.Name and tostring(ent.Name) == player.Name)
+	end
+	return false
+end
+
+local function getMatchId(data: any): string?
+	if type(data) ~= "table" then return nil end
+	if type(data.CurrentMatchId) == "string" and data.CurrentMatchId ~= "" then return data.CurrentMatchId end
+	if type(data.Table) == "string" and string.find(data.Table, "Table_", 1, true) then return data.Table end
+	if type(data.Player) == "table" and type(data.Player.Attrs) == "table" then
+		local m = data.Player.Attrs.CurrentMatchId
+		if type(m) == "string" and m ~= "" then return m end
+	end
+	return nil
+end
+
+local function belongsToMe(data: any): boolean
+	if type(data) ~= "table" then return false end
+	local evId = getMatchId(data)
+	if isLocal(data.Player) then
+		if evId then
+			if myTableMatchId and myTableMatchId ~= evId then resetRound() end
+			myTableMatchId = evId
+		end
+		local tId = tonumber(data.TurnId)
+		if tId then myActiveTurnIds[tId] = true end
+		return true
+	end
+	local attrId = player:GetAttribute("CurrentMatchId")
+	local target = (type(attrId) == "string" and attrId ~= "" and attrId) or myTableMatchId
+	if target and evId then return evId == target end
+	local tId = tonumber(data.TurnId)
+	if tId and myActiveTurnIds[tId] then return true end
+	if not target then
+		local hum = player.Character and player.Character:FindFirstChildWhichIsA("Humanoid")
+		if hum and hum.SeatPart then return true end
+	end
+	return false
+end
+
+local function corner(p: GuiObject, r: number)
+	local c = Instance.new("UICorner"); c.CornerRadius = UDim.new(0, r); c.Parent = p
+end
+
+local function stroke(p: GuiObject, col: Color3, t: number?)
+	local s = Instance.new("UIStroke"); s.Color = col; s.Thickness = t or 1; s.Parent = p
+end
+
+local function lbl(p: GuiObject, sz: UDim2, pos: UDim2, txt: string, col: Color3, fsz: number, bold: boolean?)
+	local l = Instance.new("TextLabel")
+	l.Size, l.Position, l.Text, l.TextColor3, l.TextSize = sz, pos, txt, col, fsz
+	l.BackgroundTransparency = 1
+	l.TextXAlignment = Enum.TextXAlignment.Left
+	l.Font = bold and Enum.Font.GothamBold or Enum.Font.Gotham
+	l.ZIndex = (p.ZIndex or 3) + 1
+	l.Parent = p
+	return l
+end
+
+local function setDelay(v: number)
+	charDelaySeconds = math.clamp(math.floor(v * 100 + 0.5) / 100, MIN_DELAY, MAX_DELAY)
+	if ui.delayTxt then ui.delayTxt.Text = useDelayMode and string.format("%.2fs", charDelaySeconds) or "Instant" end
+	if ui.delayTag then
+		if not useDelayMode then
+			ui.delayTag.Text, ui.delayTag.TextColor3 = "MAX SPEED", Color3.fromRGB(130, 225, 160)
+		elseif charDelaySeconds <= 0.12 then
+			ui.delayTag.Text, ui.delayTag.TextColor3 = "FAST", Color3.fromRGB(130, 225, 160)
+		elseif charDelaySeconds <= 0.25 then
+			ui.delayTag.Text, ui.delayTag.TextColor3 = "BALANCED", Color3.fromRGB(220, 224, 236)
+		else
+			ui.delayTag.Text, ui.delayTag.TextColor3 = "HUMAN", Color3.fromRGB(240, 190, 110)
+		end
+	end
+	if ui.delayBar then
+		local ratio = useDelayMode and math.clamp((charDelaySeconds - MIN_DELAY) / (MAX_DELAY - MIN_DELAY), 0.05, 1) or 0.05
+		TweenService:Create(ui.delayBar, TweenInfo.new(0.14), { Size = UDim2.new(ratio, 0, 1, 0) }):Play()
+	end
+end
+
+local function refreshBtns()
+	local function style(b: TextButton?, on: boolean, tOn: string, tOff: string)
+		if not b then return end
+		b.Text = on and tOn or tOff
+		b.BackgroundColor3 = on and Color3.fromRGB(235, 237, 242) or Color3.fromRGB(52, 55, 64)
+		b.TextColor3 = on and Color3.fromRGB(18, 19, 23) or Color3.fromRGB(190, 194, 205)
+	end
+	style(ui.autoBtn, autoEnabled, "ON", "OFF")
+	style(ui.modeBtn, useDelayMode, "DELAY", "INSTANT")
+	style(ui.pickBtn, autoPickLetterEnabled, "RAND ON", "RAND OFF")
+	setDelay(charDelaySeconds)
+end
+
+local function buildUI()
+	local parent = playerGui
+	pcall(function() parent = gethui and gethui() or CoreGui end)
+	local old = parent:FindFirstChild("FayCleanUI")
+	if old then old:Destroy() end
+
+	local sg = Instance.new("ScreenGui")
+	sg.Name, sg.ResetOnSpawn, sg.IgnoreGuiInset, sg.Parent = "FayCleanUI", false, true, parent
+
+	local win = Instance.new("Frame")
+	win.Size, win.Position = UDim2.fromOffset(552, 344), UDim2.new(0.5, -276, 0.5, -172)
+	win.BackgroundColor3, win.ZIndex, win.Parent = Color3.fromRGB(20, 21, 25), 2, sg
+	corner(win, 14); stroke(win, Color3.fromRGB(54, 57, 66), 1.2)
+
+	local scale = Instance.new("UIScale"); scale.Parent = win
+	local function updScale()
+		local vp = Workspace.CurrentCamera and Workspace.CurrentCamera.ViewportSize or Vector2.new(1280, 720)
+		local m = math.min(vp.X, vp.Y)
+		scale.Scale = m < 430 and 0.72 or (m < 650 and 0.86 or (m < 900 and 0.96 or 1.04))
+	end
+	updScale()
+	if Workspace.CurrentCamera then Workspace.CurrentCamera:GetPropertyChangedSignal("ViewportSize"):Connect(updScale) end
+
+	local top = Instance.new("Frame")
+	top.Size, top.BackgroundColor3, top.ZIndex, top.Parent = UDim2.new(1, 0, 0, 44), Color3.fromRGB(24, 25, 30), 4, win
+	corner(top, 14)
+	lbl(top, UDim2.new(0.65, 0, 1, 0), UDim2.fromOffset(18, 0), "by fay:D", Color3.fromRGB(238, 240, 245), 16, true)
+
+	local minBtn = Instance.new("TextButton")
+	minBtn.Size, minBtn.Position = UDim2.fromOffset(28, 28), UDim2.new(1, -40, 0.5, -14)
+	minBtn.BackgroundColor3, minBtn.Text, minBtn.TextColor3, minBtn.TextSize = Color3.fromRGB(36, 38, 46), "-", Color3.fromRGB(220, 224, 232), 16
+	minBtn.Font, minBtn.ZIndex, minBtn.Parent = Enum.Font.GothamBold, 5, top
+	corner(minBtn, 7)
+
+	local drag, dInput, dStart, sPos = false, nil, Vector2.zero, UDim2.new()
+	top.InputBegan:Connect(function(i)
+		if i.UserInputType == Enum.UserInputType.MouseButton1 or i.UserInputType == Enum.UserInputType.Touch then
+			drag, dStart, sPos, dInput = true, i.Position, win.Position, i
+			i.Changed:Connect(function() if i.UserInputState == Enum.UserInputState.End then drag = false end end)
+		end
+	end)
+	top.InputChanged:Connect(function(i)
+		if i.UserInputType == Enum.UserInputType.MouseMovement or i.UserInputType == Enum.UserInputType.Touch then dInput = i end
+	end)
+	UserInputService.InputChanged:Connect(function(i)
+		if drag and i == dInput then
+			local d = i.Position - dStart
+			win.Position = UDim2.new(sPos.X.Scale, sPos.X.Offset + d.X, sPos.Y.Scale, sPos.Y.Offset + d.Y)
+		end
+	end)
+
+	local body = Instance.new("Frame")
+	body.Size, body.Position, body.BackgroundTransparency, body.ZIndex, body.Parent = UDim2.new(1, 0, 1, -44), UDim2.fromOffset(0, 44), 1, 3, win
+
+	local side = Instance.new("Frame")
+	side.Size, side.BackgroundTransparency, side.ZIndex, side.Parent = UDim2.fromOffset(145, 300), 1, 3, body
+	lbl(side, UDim2.new(1, -24, 0, 18), UDim2.fromOffset(16, 14), "MAIN", Color3.fromRGB(115, 118, 128), 10, true)
+	local pill = Instance.new("Frame")
+	pill.Size, pill.Position, pill.BackgroundColor3, pill.ZIndex, pill.Parent = UDim2.new(1, -20, 0, 36), UDim2.fromOffset(10, 36), Color3.fromRGB(36, 38, 46), 4, side
+	corner(pill, 8)
+	lbl(pill, UDim2.new(1, -18, 1, 0), UDim2.fromOffset(14, 0), "Word Bot", Color3.fromRGB(240, 242, 248), 13, true)
+	lbl(side, UDim2.new(1, -24, 0, 18), UDim2.fromOffset(16, 88), "DISCORD", Color3.fromRGB(115, 118, 128), 10, true)
+	local dc = Instance.new("Frame")
+	dc.Size, dc.Position, dc.BackgroundColor3, dc.ZIndex, dc.Parent = UDim2.new(1, -20, 0, 34), UDim2.fromOffset(10, 110), Color3.fromRGB(27, 29, 35), 4, side
+	corner(dc, 8)
+	lbl(dc, UDim2.new(1, -12, 1, 0), UDim2.fromOffset(8, 0), "h.mhh", Color3.fromRGB(205, 208, 218), 12, true)
+	ui.used = lbl(side, UDim2.new(1, -20, 0, 20), UDim2.fromOffset(10, 216), "Round Used: 0", Color3.fromRGB(175, 180, 192), 11, true)
+	ui.status = lbl(side, UDim2.new(1, -20, 0, 40), UDim2.fromOffset(10, 238), "Ready", Color3.fromRGB(145, 150, 162), 11)
+
+	local left = Instance.new("Frame")
+	left.Size, left.Position, left.BackgroundColor3, left.ZIndex, left.Parent = UDim2.fromOffset(204, 272), UDim2.fromOffset(157, 14), Color3.fromRGB(25, 26, 31), 4, body
+	corner(left, 10); stroke(left, Color3.fromRGB(45, 47, 56))
+	lbl(left, UDim2.new(1, -20, 0, 18), UDim2.fromOffset(12, 10), "TYPING", Color3.fromRGB(125, 128, 138), 10, true)
+	lbl(left, UDim2.new(0.52, 0, 0, 28), UDim2.fromOffset(12, 30), "Auto Send", Color3.fromRGB(232, 234, 240), 13, true)
+	lbl(left, UDim2.new(0.45, 0, 0, 28), UDim2.fromOffset(12, 62), "Mode", Color3.fromRGB(232, 234, 240), 13, true)
+
+	local function makeBtn(p: GuiObject, sz: UDim2, pos: UDim2, txt: string, fsz: number)
+		local b = Instance.new("TextButton")
+		b.Size, b.Position, b.Text, b.TextSize = sz, pos, txt, fsz
+		b.BackgroundColor3, b.TextColor3, b.Font = Color3.fromRGB(38, 40, 48), Color3.fromRGB(235, 237, 242), Enum.Font.GothamBold
+		b.ZIndex = p.ZIndex + 1; b.Parent = p; corner(b, 7)
+		return b
+	end
+
+	ui.autoBtn = makeBtn(left, UDim2.fromOffset(64, 26), UDim2.new(1, -76, 0, 31), "ON", 11)
+	ui.modeBtn = makeBtn(left, UDim2.fromOffset(78, 26), UDim2.new(1, -90, 0, 63), "DELAY", 11)
+
+	local dCard = Instance.new("Frame")
+	dCard.Size, dCard.Position, dCard.BackgroundColor3, dCard.ZIndex, dCard.Parent = UDim2.new(1, -20, 0, 82), UDim2.fromOffset(10, 96), Color3.fromRGB(30, 32, 39), 5, left
+	corner(dCard, 9); stroke(dCard, Color3.fromRGB(56, 59, 70))
+	lbl(dCard, UDim2.new(0.5, 0, 0, 16), UDim2.fromOffset(8, 5), "DELAY SPEED", Color3.fromRGB(130, 134, 146), 9, true)
+	ui.delayTag = lbl(dCard, UDim2.new(0.45, 0, 0, 16), UDim2.new(0.52, 0, 0, 5), "BALANCED", Color3.fromRGB(220, 224, 236), 9, true)
+	ui.delayTag.TextXAlignment = Enum.TextXAlignment.Right
+
+	local minusB = makeBtn(dCard, UDim2.fromOffset(26, 24), UDim2.fromOffset(8, 23), "-", 15)
+	local plusB = makeBtn(dCard, UDim2.fromOffset(26, 24), UDim2.new(1, -34, 0, 23), "+", 15)
+
+	local meter = Instance.new("Frame")
+	meter.Size, meter.Position, meter.BackgroundColor3, meter.ClipsDescendants, meter.ZIndex, meter.Parent = UDim2.new(1, -76, 0, 24), UDim2.fromOffset(38, 23), Color3.fromRGB(20, 21, 26), true, 6, dCard
+	corner(meter, 6)
+	ui.delayBar = Instance.new("Frame")
+	ui.delayBar.Size, ui.delayBar.BackgroundColor3, ui.delayBar.BackgroundTransparency, ui.delayBar.ZIndex, ui.delayBar.Parent = UDim2.new(0.25, 0, 1, 0), Color3.fromRGB(235, 237, 242), 0.78, 6, meter
+	ui.delayTxt = lbl(meter, UDim2.fromScale(1, 1), UDim2.new(), "0.16s", Color3.fromRGB(245, 247, 252), 12, true)
+	ui.delayTxt.TextXAlignment = Enum.TextXAlignment.Center
+
+	for i, sec in ipairs({ 0.08, 0.16, 0.32 }) do
+		local pb = makeBtn(dCard, UDim2.new(0.333, -4, 0, 20), UDim2.new((i - 1) * 0.333, 8, 0, 53), string.format("%.2fs", sec), 9)
+		pb.MouseButton1Click:Connect(function() useDelayMode = true; refreshBtns(); setDelay(sec) end)
+	end
+
+	ui.pickBtn = makeBtn(left, UDim2.new(0.48, -12, 0, 28), UDim2.new(0, 10, 1, -74), "RAND ON", 10)
+	local resetB = makeBtn(left, UDim2.new(0.52, -12, 0, 28), UDim2.new(0.48, 2, 1, -74), "Reset Round", 10)
+	local sendB = makeBtn(left, UDim2.new(1, -20, 0, 32), UDim2.new(0, 10, 1, -40), "Submit Word", 12)
+	stroke(sendB, Color3.fromRGB(64, 67, 78))
+
+	local right = Instance.new("Frame")
+	right.Size, right.Position, right.BackgroundColor3, right.ZIndex, right.Parent = UDim2.fromOffset(167, 272), UDim2.fromOffset(373, 14), Color3.fromRGB(25, 26, 31), 4, body
+	corner(right, 10); stroke(right, Color3.fromRGB(45, 47, 56))
+	lbl(right, UDim2.new(1, -20, 0, 18), UDim2.fromOffset(12, 10), "ROUND STATE", Color3.fromRGB(125, 128, 138), 10, true)
+	ui.turn = lbl(right, UDim2.new(1, -20, 0, 22), UDim2.fromOffset(12, 34), "Waiting Turn", Color3.fromRGB(190, 194, 204), 13, true)
+	lbl(right, UDim2.new(1, -20, 0, 16), UDim2.fromOffset(12, 68), "Letters", Color3.fromRGB(130, 134, 145), 11)
+	ui.prefix = lbl(right, UDim2.new(1, -20, 0, 22), UDim2.fromOffset(12, 84), "-", Color3.fromRGB(240, 242, 248), 15, true)
+	lbl(right, UDim2.new(1, -20, 0, 16), UDim2.fromOffset(12, 120), "Word", Color3.fromRGB(130, 134, 145), 11)
+	ui.preview = lbl(right, UDim2.new(1, -20, 0, 24), UDim2.fromOffset(12, 136), "-", Color3.fromRGB(130, 225, 160), 16, true)
+	lbl(right, UDim2.new(1, -20, 0, 16), UDim2.fromOffset(12, 174), "Last Sent", Color3.fromRGB(130, 134, 145), 11)
+	ui.sent = lbl(right, UDim2.new(1, -20, 0, 22), UDim2.fromOffset(12, 190), "-", Color3.fromRGB(210, 214, 224), 13, true)
+
+	ui.autoBtn.MouseButton1Click:Connect(function() autoEnabled = not autoEnabled; refreshBtns() end)
+	ui.modeBtn.MouseButton1Click:Connect(function() useDelayMode = not useDelayMode; refreshBtns() end)
+	ui.pickBtn.MouseButton1Click:Connect(function() autoPickLetterEnabled = not autoPickLetterEnabled; refreshBtns() end)
+	minusB.MouseButton1Click:Connect(function() useDelayMode = true; refreshBtns(); setDelay(charDelaySeconds - 0.03) end)
+	plusB.MouseButton1Click:Connect(function() useDelayMode = true; refreshBtns(); setDelay(charDelaySeconds + 0.03) end)
+	resetB.MouseButton1Click:Connect(resetRound)
+	sendB.MouseButton1Click:Connect(function()
+		if not isMyTurnActive or isSendingWord then return end
+		local w = (currentSuggestion ~= "-" and currentSuggestion ~= "None" and not usedWords[currentSuggestion] and currentSuggestion)
+			or (activePrefix and findWord(activePrefix))
+		if w then task.spawn(function() sendWord(w, activeTurnId, not useDelayMode) end) end
+	end)
+
+	local mini = false
+	minBtn.MouseButton1Click:Connect(function()
+		mini = not mini
+		body.Visible = not mini
+		minBtn.Text = mini and "+" or "-"
+		win.Size = mini and UDim2.fromOffset(552, 44) or UDim2.fromOffset(552, 344)
+	end)
+
+	refreshBtns()
+end
+
+buildUI()
+for _, list in pairs(Words) do totalWordsCount += #list end
+if ui.status then ui.status.Text = "Dict: " .. totalWordsCount .. " words" end
+
+task.spawn(function() while task.wait(0.25) do tryPickLetter() end end)
+
+player:GetAttributeChangedSignal("CurrentMatchId"):Connect(function()
+	local m = player:GetAttribute("CurrentMatchId")
+	if type(m) == "string" and m ~= "" then
+		if myTableMatchId and myTableMatchId ~= m then resetRound() end
+		myTableMatchId = m
+	else
+		myTableMatchId = nil; table.clear(myActiveTurnIds)
+	end
+end)
+
+updateStateRemote.OnClientEvent:Connect(function(action, data)
+	if type(data) ~= "table" or not belongsToMe(data) then return end
+	local tId = tonumber(data.TurnId)
+	for _, k in ipairs({ "Word", "SubmittedWord", "CurrentWord", "LastWord", "Answer", "Text" }) do
+		if type(data[k]) == "string" and data[k] ~= "" then markUsed(data[k]) end
+	end
+	for _, tbl in ipairs({ data.Words, data.UsedWords }) do
+		if type(tbl) == "table" then for _, w in pairs(tbl) do if type(w) == "string" then markUsed(w) end end end
+	end
+
+	if action == "WordWriting" then
+		local letter = type(data.Letter) == "string" and cleanAr(data.Letter) or nil
+		local mine = isLocal(data.Player)
+		if mine and tId then myActiveTurnIds[tId] = true end
+		if activeTurnId ~= tId then isSendingWord = false end
+		activeTurnId, activePrefix, isMyTurnActive = tId, letter, mine
+
+		if mine and letter then
+			if ui.turn then ui.turn.Text, ui.turn.TextColor3 = "Your Turn (#" .. tostring(tId or "-") .. ")", Color3.fromRGB(130, 225, 160) end
+			if ui.prefix then ui.prefix.Text = letter end
+			local w = findWord(letter)
+			if w then
+				currentSuggestion = w
+				if ui.preview then ui.preview.Text = w end
+				local sentNow = sentInTurn[tostring(tId or "cur")] and sentInTurn[tostring(tId or "cur")][w]
+				if autoEnabled and not isSendingWord and not sentNow and (not tId or lastHandledTurnId ~= tId) then
+					if tId then lastHandledTurnId = tId end
+					task.spawn(function() sendWord(w, tId, false) end)
+				end
+			else
+				currentSuggestion = "None"
+				if ui.preview then ui.preview.Text = "None" end
+			end
+		else
+			if ui.turn then ui.turn.Text, ui.turn.TextColor3 = "Waiting Turn", Color3.fromRGB(190, 194, 204) end
+			if ui.prefix then ui.prefix.Text = letter or "-" end
+			currentSuggestion = "-"
+			if ui.preview then ui.preview.Text = "-" end
+		end
+	elseif action == "Feedback" and data.Success == false and isMyTurnActive and activePrefix then
+		if lastAttemptedWord then rejectedWords[lastAttemptedWord] = true; usedWords[lastAttemptedWord] = true end
+		isSendingWord = false
+		local nw = findWord(activePrefix)
+		if nw then
+			currentSuggestion = nw
+			if ui.preview then ui.preview.Text = nw end
+			if autoEnabled then task.spawn(function() sendWord(nw, activeTurnId, true) end) end
+		end
+	end
+end)
